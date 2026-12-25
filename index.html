@@ -398,7 +398,7 @@ body{
 /* 「エリア作図は各市町村ページにて」 */
 #parentNotice{
   position:absolute;
-  top:80px;
+  top:100px;
   left:18px;
 
   z-index:1000;
@@ -408,7 +408,7 @@ body{
   border-left:5px solid #ff9800;
   border-radius:10px;
 
-  padding:10px 12px;
+  padding:9px 12px;
 
   font-size:16px;
   font-weight:bold;
@@ -418,14 +418,6 @@ body{
   line-height:1.5;
 
   box-shadow:0 2px 6px rgba(0,0,0,0.25);
-}
-
-.parent-notice-sub{
-  margin-top:5px;
-  font-size:11px;
-  font-weight:normal;
-  line-height:1.35;
-  color:#666;
 }
 
 
@@ -1389,6 +1381,47 @@ body{
   padding-top:9px;
 }
 
+/* 現在地を取得 */
+.current-location-panel{
+  left:20px;
+  top:20px;
+  width:120px;
+  padding:3px 4px;
+  z-index:1700;
+  box-sizing:border-box;
+  text-align:center;
+}
+
+.current-location-panel button{
+  width:100%;
+  margin:0;
+  display:block;
+  padding:6px 4px;
+  border:1px solid #aaa;
+  border-radius:6px;
+  background:#ffffff;
+  color:#333;
+  font-size:13px;
+  font-weight:bold;
+  white-space:nowrap;
+  cursor:pointer;
+}
+
+.current-location-panel button:hover{
+  background:#f3f8ff;
+}
+
+.current-location-panel button:disabled{
+  opacity:.65;
+  cursor:wait;
+}
+
+#parentNotice {
+  white-space: nowrap;
+  width: max-content;
+}
+
+
 
 @media (max-width:600px) and (pointer:coarse){
   .area-detail-popup{
@@ -1479,7 +1512,7 @@ body{
     top:55px;
     left:10px;
 
-    padding:7px 9px;
+    padding:6px 9px;
 
     font-size:13px;
 
@@ -1491,19 +1524,18 @@ body{
     font-size:9px;
   }
 
-  .city-search-panel{
-    top:55px;
-    right:10px;
-    left:auto;
-
-    padding:4px 6px;
-    gap:4px;
+  .city-search-panel {
+    top: 55px;
+    right: 10px;
+    left: auto;
+    padding: 4px;  /* 外枠の左右を少し詰める */
+    gap: 3px;
   }
 
-  .city-search-panel input{
-    width:80px;
-    padding:4px 5px;
-    font-size:16px !important;
+  .city-search-panel input {
+    width: 64px;   /* 80px → 64px */
+    padding: 4px;
+    font-size: 16px !important;  /* ここは変えない */
   }
 
   .city-search-panel button{
@@ -1673,7 +1705,7 @@ body{
 
   .area-search-panel{
     right:10px;
-    top:100px;
+    top:99px;
     width:90px;
     padding:3px 4px;
   }
@@ -1687,7 +1719,7 @@ body{
     padding:4px 2px;
     border:1px solid #c8c8c8;
     background:#dfdcdc;
-    font-size:11px !important;
+    font-size:12px !important;
   }
 
   .area-search-count{
@@ -2016,6 +2048,24 @@ body{
     font-size:15px;
     margin-bottom:12px;
   }
+
+  .current-location-panel{
+    left:155px;
+    top:55px;
+    width:95px;
+    padding:2px 4px;
+  }
+
+  .current-location-panel button{
+    width:100%;
+    margin:0;
+    display:block;
+    padding:3px 3px;
+    font-size:11px !important;
+    white-space:nowrap;
+  }
+
+  
 }
 
 
@@ -2112,6 +2162,12 @@ body{
   white-space:nowrap;
 }
 
+.area-detail-delete-pending{
+  color:#d00000;
+  font-size:11px;
+  font-weight:normal;
+  white-space:nowrap;
+}
 
 </style>
 </head>
@@ -2204,11 +2260,7 @@ body{
 
 <div id="parentNotice">
   ※エリア作図は<br>
-  　各市町村ページにて
-
-  <div class="parent-notice-sub">
-    各市町村ページでは現在地情報が取得できます
-  </div>
+  各市町村ページにて
 </div>
 
 <!-- 市の検索ボックス -->
@@ -2712,6 +2764,17 @@ body{
 
 <div class="panel reset-panel">
   <button onclick="resetView()">愛知県を全体表示</button>
+</div>
+
+<div class="panel current-location-panel">
+  <button
+    id="currentLocationButton"
+    type="button"
+    onclick="requestCurrentLocation()"
+  >
+    📍 <br>現在地を取得
+  </button>
+
 </div>
 
 <div class="panel parent-link-panel" id="parentLinkPanel">
@@ -4147,6 +4210,253 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution:"©OpenStreetMap"
 }).addTo(map);
 
+/* =========================
+   現在地表示
+========================= */
+
+/*
+  現在地はブラウザ上だけで保持する。
+  Apps Script・localStorage・URLには保存しない。
+*/
+
+map.createPane("currentLocationPane");
+
+map.getPane(
+  "currentLocationPane"
+).style.zIndex = 700;
+
+map.getPane(
+  "currentLocationPane"
+).style.pointerEvents = "none";
+
+
+let currentLocationMarker = null;
+let currentLocationAccuracyCircle = null;
+
+function requestCurrentLocation(){
+
+  /*
+    すでに一度現在地を取得できている場合は、
+    説明を出さずそのまま再取得
+  */
+  if(currentLocationMarker){
+
+    getCurrentLocation();
+    return;
+
+  }
+
+  openConfirm(
+    "現在地を地図に表示します。<br><br>" +
+    "現在地はこの端末上でのみ表示され、<br>" +
+    "サイトには保存・共有されません。<br><br>" +
+    "次に表示される確認で<br>" +
+    "<strong>「許可」</strong>を選んでください。",
+    function(){
+
+      getCurrentLocation();
+
+    },
+    null,
+    "やめる"
+  );
+
+}
+
+function getCurrentLocation(){
+
+  const button =
+    document.getElementById(
+      "currentLocationButton"
+    );
+
+
+  if(
+    !navigator.geolocation
+  ){
+
+    alert(
+      "この端末では現在地を取得できません。"
+    );
+
+    return;
+
+  }
+
+
+  if(button){
+
+    button.disabled = true;
+    button.textContent =
+      "📍 現在地を取得中…";
+
+  }
+
+
+  navigator.geolocation.getCurrentPosition(
+
+    function(position){
+
+      const lat =
+        position.coords.latitude;
+
+      const lng =
+        position.coords.longitude;
+
+      const accuracy =
+        position.coords.accuracy;
+
+      const latlng =
+        L.latLng(lat, lng);
+
+
+      /*
+        すでに現在地が表示されていれば
+        新しく増やさず位置だけ更新
+      */
+      if(currentLocationMarker){
+
+        currentLocationMarker
+          .setLatLng(latlng);
+
+      }else{
+
+        currentLocationMarker =
+          L.circleMarker(
+            latlng,
+            {
+              pane:"currentLocationPane",
+              radius:7,
+              color:"#1565c0",
+              weight:3,
+              fillColor:"#2196f3",
+              fillOpacity:1,
+              interactive:false
+            }
+          )
+          .addTo(map);
+
+      }
+
+
+      /*
+        GPSの誤差範囲
+      */
+      if(
+        currentLocationAccuracyCircle
+      ){
+
+        currentLocationAccuracyCircle
+          .setLatLng(latlng)
+          .setRadius(accuracy);
+
+      }else{
+
+        currentLocationAccuracyCircle =
+          L.circle(
+            latlng,
+            {
+              pane:"currentLocationPane",
+              radius:accuracy,
+              color:"#2196f3",
+              weight:1,
+              opacity:.7,
+              fillColor:"#2196f3",
+              fillOpacity:.10,
+              interactive:false
+            }
+          )
+          .addTo(map);
+
+      }
+
+
+      /*
+        現在地が画面外、
+        または地図が広域表示なら
+        現在地まで移動して拡大
+      */
+      if(
+        !map.getBounds().contains(latlng) ||
+        map.getZoom() < 15
+      ){
+
+        map.setView(
+          latlng,
+          17,
+          {
+            animate:true
+          }
+        );
+
+      }
+
+
+      if(button){
+
+        button.disabled = false;
+
+        button.textContent =
+          "📍 現在地を更新";
+
+      }
+
+    },
+
+
+    function(error){
+
+      if(button){
+
+        button.disabled = false;
+
+        button.textContent =
+          "📍 現在地を取得";
+
+      }
+
+
+      if(
+        error.code ===
+        error.PERMISSION_DENIED
+      ){
+
+        alert(
+          "現在地の利用が許可されていません。\n" +
+          "ブラウザの位置情報設定を確認してください。"
+        );
+
+      }else if(
+        error.code ===
+        error.TIMEOUT
+      ){
+
+        alert(
+          "現在地の取得に時間がかかっています。\n" +
+          "もう一度お試しください。"
+        );
+
+      }else{
+
+        alert(
+          "現在地を取得できませんでした。\n" +
+          "通信環境や位置情報設定を確認してください。"
+        );
+
+      }
+
+    },
+
+
+    {
+      enableHighAccuracy:true,
+      timeout:10000,
+      maximumAge:0
+    }
+
+  );
+
+}
 
 const drawnItems = new L.FeatureGroup();
 map.addLayer(drawnItems);
@@ -5282,6 +5592,32 @@ function openPopupAbove(layer){
   layer.openPopup(topCenter);
 }
 
+function makeDeletePendingHtml(row){
+
+  if(row["種類"] !== "配布予定"){
+    return "";
+  }
+
+  if(!row["登録日時"]){
+    return "";
+  }
+
+  const baseDate = new Date(row["登録日時"]);
+
+  if(isNaN(baseDate.getTime())){
+    return "";
+  }
+
+  const deleteDate = new Date(
+    baseDate.getTime() + 7 * 24 * 60 * 60 * 1000
+  );
+
+  const month = deleteDate.getMonth() + 1;
+  const day = deleteDate.getDate();
+
+  return `<span class="area-detail-delete-pending">※${month}/${day} エリア自動削除予定</span>`;
+}
+
 function makeCorrectionPendingHtml(row){
 
   const hasRequest =
@@ -6392,6 +6728,7 @@ function makeParentAreaDetailHtml(row){
         ${row["市町村"] || "市町村"}ページへ移動
       </button>
 
+      ${makeDeletePendingHtml(row)}
       ${makeCorrectionPendingHtml(row)}
     </div>
 

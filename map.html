@@ -636,12 +636,9 @@ body{
 .current-location-panel{
   left:20px;
   top:20px;
-
-  width:138px;
-  padding:5px 6px;
-
+  width:120px;
+  padding:3px 4px;
   z-index:1700;
-
   box-sizing:border-box;
   text-align:center;
 }
@@ -650,7 +647,6 @@ body{
   width:100%;
   margin:0;
   display:block;
-
   padding:6px 4px;
 
   border:1px solid #aaa;
@@ -676,12 +672,6 @@ body{
   cursor:wait;
 }
 
-.current-location-note{
-  margin-top:4px;
-  color:#666;
-  font-size:8px;
-  line-height:1.3;
-}
 
 /* ズームボタンを「全体表示に戻る」の上へ。＋－ボタン */
 .leaflet-bottom.leaflet-left{
@@ -1208,7 +1198,7 @@ body{
 
   .mobile-draw-start button{
 
-    font-size:8px;
+    font-size:16px !important;
 
     font-weight:bold;
 
@@ -1336,29 +1326,22 @@ body{
   }
 
   .current-location-panel{
-    left:150px;
-    top:48px;
+    left:160px;
+    top:55px;
 
-    width:122px;
-    padding:4px 5px;
+    width:95px;
+    padding:2px 4px;
   }
 
   .current-location-panel button{
     width:100%;
     margin:0;
     display:block;
-
-    padding:5px 3px;
-
+    padding:3px 3px;
     font-size:11px !important;
     white-space:nowrap;
   }
 
-  .current-location-note{
-    margin-top:3px;
-    font-size:7px;
-    line-height:1.25;
-  }
 
   .leaflet-bottom.leaflet-left{
     bottom:10px;
@@ -1373,7 +1356,7 @@ body{
   /* エリア検索 */
   .area-search-panel{
     right:10px;
-    top:60px;
+    top:55px;
     width:90px;
     padding:3px 4px;
   }
@@ -1388,7 +1371,7 @@ body{
     padding:4px 2px;
     border:1px solid #c8c8c8;
     background:#dfdcdc;
-    font-size:11px !important;
+    font-size:12px !important;
   }
 
   .area-search-count{
@@ -1528,7 +1511,7 @@ body{
     left:6px;
     right:auto;
     top:auto;
-    bottom:95px;
+    bottom:92px;
     width:130px;
     font-size:11px;
     padding:7px;
@@ -2702,6 +2685,13 @@ body{
   white-space:nowrap;
 }
 
+.area-detail-delete-pending{
+  color:#d00000;
+  font-size:11px;
+  font-weight:normal;
+  white-space:nowrap;
+}
+
 </style>
 </head>
 
@@ -3137,6 +3127,15 @@ body{
       <select id="formDay"><option value="">日（未入力も可）</option></select>
     </div>
 
+<button type="button" onclick="setAreaFormToday()" style="
+  margin-top:5px;
+  background:#fff0dd;
+  border:1px solid #e5b477;
+  color:#a65c16;
+  font-weight:bold;
+  border-radius:5px;
+">本日</button>
+
     <label>枚数</label>
     <input id="formCount" type="number" placeholder="未入力も可">
 
@@ -3144,22 +3143,12 @@ body{
 
 <div class="area-search-person-mode">
   <label>
-    <input
-      type="radio"
-      name="areaFormPersonMode"
-      value="select"
-      checked
-    >
-    既存名から選択
-  </label>
-
-  <label>
-    <input
-      type="radio"
-      name="areaFormPersonMode"
-      value="manual"
-    >
+    <input type="radio" name="areaFormPersonMode" value="manual" checked>
     手入力
+  </label>
+  <label>
+    <input type="radio" name="areaFormPersonMode" value="select">
+    既存名から選択
   </label>
 </div>
 
@@ -3168,10 +3157,12 @@ body{
   type="text"
   placeholder="名前の一部を入力して候補を絞り込み"
   autocomplete="off"
+  style="display:none;"
 >
 
 <select id="formPersonSelect">
   <option value="">指定しない</option>
+  style="display:none;"
 </select>
 
 <input
@@ -3179,7 +3170,6 @@ body{
   type="text"
   placeholder="担当者名を入力　／　未入力も可"
   autocomplete="off"
-  style="display:none;"
 >
 
     <label>備考</label>
@@ -3491,12 +3481,9 @@ body{
     type="button"
     onclick="requestCurrentLocation()"
   >
-    📍 現在地を取得
+    📍 <br>現在地を取得
   </button>
 
-  <div class="current-location-note">
-    現在地はこの端末でのみ<br>表示されます。
-  </div>
 </div>
 
 <script>
@@ -11103,6 +11090,32 @@ areaDetailDragHandle.addEventListener(
   stopAreaPopupDrag
 );
 
+function makeDeletePendingHtml(row){
+
+  if(row["種類"] !== "配布予定"){
+    return "";
+  }
+
+  if(!row["登録日時"]){
+    return "";
+  }
+
+  const baseDate = new Date(row["登録日時"]);
+
+  if(isNaN(baseDate.getTime())){
+    return "";
+  }
+
+  const deleteDate = new Date(
+    baseDate.getTime() + 7 * 24 * 60 * 60 * 1000
+  );
+
+  const month = deleteDate.getMonth() + 1;
+  const day = deleteDate.getDate();
+
+  return `<span class="area-detail-delete-pending">※${month}/${day} エリア自動削除予定</span>`;
+}
+
 function makeCorrectionPendingHtml(row){
 
   const hasRequest =
@@ -11143,33 +11156,23 @@ function makePopupHtml(row, isPlanned){
     </div>`;
 
 
-  if(isPlanned){
+    if(isPlanned){
 
-    let baseDate;
+    html += `
+      <div style="
+        display:flex;
+        align-items:center;
+        gap:8px;
+        flex-wrap:wrap;
+        margin-top:8px;
+      ">
+        <button class="area-detail-done-button"
+          onclick="convertPlannedToDone('${row["ID"]}')">
+          配布済にする
+        </button>
 
-    if(row["登録日時"]){
-      baseDate = new Date(row["登録日時"]);
-    }else{
-      baseDate = new Date(); // 登録直後用
-    }
-
-    if(!isNaN(baseDate)){
-
-      const deleteDate = new Date(baseDate);
-      deleteDate.setDate(deleteDate.getDate() + 7);
-
-      html +=
-        "<div class='area-detail-delete-note' style='margin-top:8px; font-size:12px; color:#cc0000;'>"
-        + "このエリアは "
-        + deleteDate.getFullYear() + "/"
-        + (deleteDate.getMonth()+1) + "/"
-        + deleteDate.getDate()
-        + " に自動削除予定です"
-        + "</div>";
-    }
-
-    html += `<br>
-      <button class="area-detail-done-button" onclick="convertPlannedToDone('${row["ID"]}')">配布済にする</button>`;
+        ${makeDeletePendingHtml(row)}
+      </div>`;
   }
 
 
@@ -11630,6 +11633,21 @@ function setupDateSelects(){
 
 setupDateSelects();
 
+function setAreaFormToday() {
+  const today = new Date();
+  const year = String(today.getFullYear());
+  const yearSelect = document.getElementById("formYear");
+
+  // 年の候補に今年がなければ追加（年が変わっても使えるように）
+  if (!Array.from(yearSelect.options).some(option => option.value === year)) {
+    yearSelect.add(new Option(year, year));
+  }
+
+  yearSelect.value = year;
+  document.getElementById("formMonth").value = String(today.getMonth() + 1);
+  document.getElementById("formDay").value = String(today.getDate());
+}
+
 function setupAreaSearchCalendars(){
 
   const currentYear = new Date().getFullYear();
@@ -11908,7 +11926,7 @@ function openAreaForm(){
 
   // 担当者の入力方法を「既存名から選択」に戻す
   document.querySelector(
-    'input[name="areaFormPersonMode"][value="select"]'
+    'input[name="areaFormPersonMode"][value="manual"]'
   ).checked = true;
 
   // 担当者関係の入力を空にする
