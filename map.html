@@ -5212,7 +5212,7 @@ function getCurrentLocation(){
 
         button.disabled = false;
 
-        button.textContent =
+        button.innerHTML =
           "📍<br>現在地を取得";
 
       }
@@ -12851,6 +12851,47 @@ document
   .addEventListener("click", function(e){
     e.stopPropagation();
   });
+
+// ★★★ 御油町一時表示 START ★★★
+
+if(CURRENT_CITY === "豊川市"){
+
+  map.createPane("goyuPane");
+
+  const goyuPane = map.getPane("goyuPane");
+
+  goyuPane.style.zIndex = 390;
+  goyuPane.style.pointerEvents = "none";
+
+  fetch("./goyu.geojson")
+    .then(response => {
+      if(!response.ok) throw new Error("GeoJSON取得失敗");
+      return response.json();
+    })
+    .then(data => {
+
+      L.geoJSON(data, {
+        pane: "goyuPane",
+        interactive: false,
+
+        style: {
+          color: "#9933cc",
+          weight: 4,
+          opacity: 0.95,
+          fillColor: "#9933cc",
+          fillOpacity: 0.06
+        }
+
+      }).addTo(map);
+
+    })
+    .catch(error => {
+      console.warn("御油町境界の読み込み失敗", error);
+    });
+
+}
+
+// ★★★ 御油町一時表示 END ★★★
 
 </script>
 </body>
