@@ -552,6 +552,7 @@ body{
 .area-search-panel.has-result{
   width:240px;
   top:560px;
+  z-index:1800;
 }
 
 .area-search-panel > button{
@@ -1713,6 +1714,7 @@ body{
   .area-search-panel.has-result{
     width:190px;
     top:55px;
+    z-index:1800;
   }
 
   .area-search-panel > button{
@@ -2106,6 +2108,7 @@ body{
   .area-search-panel.has-result{
     bottom:120px;
     top:auto;
+    z-index:1800;
   }
 
   .leaflet-draw-draw-polygon{
@@ -4287,8 +4290,8 @@ function getCurrentLocation(){
   if(button){
 
     button.disabled = true;
-    button.textContent =
-      "📍 現在地を取得中…";
+    button.innerHTML =
+      "📍<br>現在地を取得中…";
 
   }
 
@@ -4396,8 +4399,8 @@ function getCurrentLocation(){
 
         button.disabled = false;
 
-        button.textContent =
-          "📍 <br>現在地を更新";
+        button.innerHTML =
+          "📍<br>現在地を更新";
 
       }
 
@@ -4410,8 +4413,8 @@ function getCurrentLocation(){
 
         button.disabled = false;
 
-        button.textContent =
-          "📍 現在地を取得";
+        button.innerHTML =
+          "📍<br>現在地を取得";
 
       }
 

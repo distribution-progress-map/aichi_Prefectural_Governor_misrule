@@ -5089,8 +5089,8 @@ function getCurrentLocation(){
   if(button){
 
     button.disabled = true;
-    button.textContent =
-      "📍 現在地を取得中…";
+    button.innerHTML =
+      "📍<br>現在地を取得中…";
 
   }
 
@@ -5198,8 +5198,8 @@ function getCurrentLocation(){
 
         button.disabled = false;
 
-        button.textContent =
-          "📍 <br>現在地を更新";
+        button.innerHTML =
+          "📍<br>現在地を更新";
 
       }
 
@@ -5213,7 +5213,7 @@ function getCurrentLocation(){
         button.disabled = false;
 
         button.textContent =
-          "📍 現在地を取得";
+          "📍<br>現在地を取得";
 
       }
 
